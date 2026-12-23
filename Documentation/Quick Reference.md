@@ -79,6 +79,29 @@ var broadcastTeams = api.Teams.Read(TeamExposers.Name.Contains("Broadcast"));
 var categorizedOrganizations = api.Organizations.Read(OrganizationExposers.CategoryId.Equal(categoryId));
 ```
 
+#### Filter on Skills
+
+People and teams can be filtered on the name of a skill:
+
+```csharp
+using Skyline.DataMiner.Solutions.PeopleAndOrganizations.API;
+
+// People with the skill "Editor"
+var editors = api.People.Read(PersonExposers.Skills.Contains("Editor"));
+
+// Teams with both skills
+var teams = api.Teams.Read(TeamExposers.Skills.Contains("Editor").AND(TeamExposers.Skills.Contains("Camera")));
+
+// People without the skill "Editor"
+var others = api.People.Read(PersonExposers.Skills.NotContains("Editor"));
+```
+
+- The name must match exactly and is case-sensitive. `Contains("Editor")` does not return people that only have the skill "Senior Editor".
+- Use one skill name per `Contains`. Names that are empty, contain a comma, or start or end with a space throw an `ArgumentException`.
+- Only the skills of the person or team itself are checked. The skills of a person's teams are not included.
+- Only `Contains` and `NotContains` are supported. Other comparers and ordering on skills throw a `NotSupportedException`.
+- The exact names are checked after reading from the database. `NotContains`, and `Count` on a common skill, can therefore read many objects.
+
 ### Paged Reading
 
 For large datasets, use paged reading to process data in batches.

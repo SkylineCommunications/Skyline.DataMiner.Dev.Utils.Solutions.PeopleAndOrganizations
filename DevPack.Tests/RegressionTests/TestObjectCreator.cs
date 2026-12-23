@@ -366,6 +366,23 @@
 			}
 		}
 
+		/// <summary>
+		/// Gets the skills with the specified names, and creates those that do not exist yet.
+		/// </summary>
+		public IReadOnlyCollection<Skill> GetOrCreateSkills(IEnumerable<string> names)
+		{
+			var requestedNames = names.Distinct().ToList();
+			var existingNames = Api.Skills.Read().Select(x => x.Name).ToList();
+			var missingSkills = requestedNames.Except(existingNames).Select(x => new Skill { Name = x }).ToList();
+
+			if (missingSkills.Count > 0)
+			{
+				CreateSkills(missingSkills);
+			}
+
+			return Api.Skills.Read().Where(x => requestedNames.Contains(x.Name)).ToList();
+		}
+
 		public Skill UpdateSkill(Skill skill)
 		{
 			var updatedSkill = Api.Skills.Update(skill);

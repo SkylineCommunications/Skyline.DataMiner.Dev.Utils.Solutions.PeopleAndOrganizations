@@ -1,6 +1,8 @@
 ﻿namespace Skyline.DataMiner.Solutions.PeopleAndOrganizations.API
 {
 	using System;
+	using System.Collections.Generic;
+	using System.Linq;
 
 	using Skyline.DataMiner.Net.Messages.SLDataGateway;
 
@@ -38,5 +40,13 @@
 		/// Gets an exposer for the <see cref="Team.State"/> property.
 		/// </summary>
 		public static readonly Exposer<Team, TeamState> State = new Exposer<Team, TeamState>((obj) => obj.State, "State");
+
+		/// <summary>
+		/// Gets an exposer for the names of the skills in the <see cref="Team.Skills"/> property.
+		/// </summary>
+		/// <remarks>
+		/// Use <c>Contains</c> or <c>NotContains</c> with the exact, case-sensitive name of one skill. Other comparers and ordering are not supported.
+		/// </remarks>
+		public static readonly Exposer<Team, List<string>> Skills = new Exposer<Team, List<string>>((obj) => obj.Skills.Select(x => x.Name).ToList(), "Skills");
 	}
 }

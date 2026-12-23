@@ -8,16 +8,26 @@
 	using Skyline.DataMiner.Net.Apps.DataMinerObjectModel;
 	using Skyline.DataMiner.Net.Messages.SLDataGateway;
 	using Skyline.DataMiner.SDM;
+	using Skyline.DataMiner.Solutions.PeopleAndOrganizations.API.Querying;
+	using Skyline.DataMiner.Solutions.PeopleAndOrganizations.Storage.DOM.SlcPeople_Organizations;
 	using Skyline.DataMiner.Utils.DOM.Extensions;
 
+	using SLDataGateway.API.Querying;
 	using SLDataGateway.API.Types.Querying;
 
 	internal class PeopleRepository : Repository, IPeopleRepository
 	{
 		private readonly PersonFilterTranslator filterTranslator = new PersonFilterTranslator();
+		private readonly SkillFilterReader<Person> skillFilterReader;
 
 		public PeopleRepository(PeopleAndOrganizationsApi api) : base(api)
 		{
+			skillFilterReader = new SkillFilterReader<Person>(
+				filterTranslator,
+				PersonExposers.Skills,
+				SlcPeople_OrganizationsIds.Sections.PeopleInformation.PersonalSkills,
+				person => person.Skills,
+				query => Api.DomHelpers.SlcPeopleOrganizationHelper.GetPeople(query).Select(x => new Person(x)));
 		}
 
 		public Person Activate(Person person)
@@ -89,6 +99,11 @@
 				return 0;
 			}
 
+			if (skillFilterReader.HasSkillFilter(filter))
+			{
+				return skillFilterReader.Count(filter.ToQuery());
+			}
+
 			return Api.DomHelpers.SlcPeopleOrganizationHelper.CountPeopleOrganizationInstances(filterTranslator.TranslateFilter(filter));
 		}
 
@@ -102,6 +117,11 @@
 			if (query.Filter.isEmpty())
 			{
 				return 0;
+			}
+
+			if (skillFilterReader.HasSkillFilter(query.Filter))
+			{
+				return skillFilterReader.Count(query);
 			}
 
 			return Api.DomHelpers.SlcPeopleOrganizationHelper.CountPeopleOrganizationInstances(TranslateToDomQuery(query));
@@ -312,6 +332,11 @@
 				return Enumerable.Empty<Person>();
 			}
 
+			if (skillFilterReader.HasSkillFilter(filter))
+			{
+				return skillFilterReader.Read(filter.ToQuery());
+			}
+
 			var people = Api.DomHelpers.SlcPeopleOrganizationHelper.GetPeople(filterTranslator.TranslateFilter(filter));
 			return people.Select(x => new Person(x));
 		}
@@ -326,6 +351,11 @@
 			if (query.Filter.isEmpty())
 			{
 				return Enumerable.Empty<Person>();
+			}
+
+			if (skillFilterReader.HasSkillFilter(query.Filter))
+			{
+				return skillFilterReader.Read(query);
 			}
 
 			var people = Api.DomHelpers.SlcPeopleOrganizationHelper.GetPeople(TranslateToDomQuery(query));
@@ -364,6 +394,11 @@
 				throw new ArgumentOutOfRangeException(nameof(pageSize), "Page size must be greater than zero.");
 			}
 
+			if (skillFilterReader.HasSkillFilter(filter))
+			{
+				return skillFilterReader.ReadPaged(filter.ToQuery(), pageSize);
+			}
+
 			return ReadPagedIterator(filter, pageSize);
 		}
 
@@ -382,6 +417,11 @@
 			if (query.Filter.isEmpty())
 			{
 				return Enumerable.Empty<IPagedResult<Person>>();
+			}
+
+			if (skillFilterReader.HasSkillFilter(query.Filter))
+			{
+				return skillFilterReader.ReadPaged(query, pageSize);
 			}
 
 			return ReadPagedIterator(query, pageSize);
