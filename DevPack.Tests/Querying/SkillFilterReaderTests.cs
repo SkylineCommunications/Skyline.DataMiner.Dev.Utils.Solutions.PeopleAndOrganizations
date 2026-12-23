@@ -99,6 +99,44 @@
 		}
 
 		[TestMethod]
+		public void CandidatesWithSameRemainingConditionShareDomQuery()
+		{
+			var undecided = new[] { CreateTeam(), CreateTeam("Editor"), CreateTeam("Audio"), CreateTeam("Camera"), CreateTeam("Editor", "Audio") };
+			var decided = CreateTeam("Editor", "Audio", "Camera");
+			candidates = [.. undecided, decided];
+
+			var allSkills = TeamExposers.Skills.Contains("Editor").AND(TeamExposers.Skills.Contains("Audio")).AND(TeamExposers.Skills.Contains("Camera"));
+			var filter = allSkills.OR(TeamExposers.IsBookable.Equal(true));
+
+			foreach (var filterToRead in new[] { filter, new NOTFilterElement<Team>(filter) })
+			{
+				domQueries.Clear();
+				CreateReader().Count(filterToRead.ToQuery());
+
+				Assert.AreEqual(2, domQueries.Count);
+				AssertQueriedTeams(domQueries[1], undecided);
+			}
+		}
+
+		[TestMethod]
+		public void CandidatesWithDifferentRemainingConditionsUseSeparateDomQueries()
+		{
+			var editor = CreateTeam("Editor");
+			var audio = CreateTeam("Audio");
+			var both = CreateTeam("Editor", "Audio");
+			candidates = [editor, audio, both, CreateTeam()];
+
+			var filter = TeamExposers.Skills.Contains("Editor").AND(TeamExposers.Name.Equal("A"))
+				.OR(TeamExposers.Skills.Contains("Audio").AND(TeamExposers.Name.Equal("B")));
+			CreateReader().Count(filter.ToQuery());
+
+			Assert.AreEqual(4, domQueries.Count);
+			AssertQueriedTeams(domQueries[1], editor);
+			AssertQueriedTeams(domQueries[2], audio);
+			AssertQueriedTeams(domQueries[3], both);
+		}
+
+		[TestMethod]
 		public void CandidateFilterContainsSkillName()
 		{
 			var expected = SkillsContains("Editor").AND(DefinitionFilter);
@@ -147,6 +185,13 @@
 		private static Team CreateTeam(params string[] skills)
 		{
 			return new Team { Name = "Team" }.SetSkills(skills.Select(x => new Skill(x)));
+		}
+
+		private void AssertQueriedTeams(IQuery<DomInstance> query, params Team[] expected)
+		{
+			var filter = query.Filter.ToString();
+
+			CollectionAssert.AreEquivalent(expected, candidates.Where(x => filter.Contains(x.Id.ToString())).ToList());
 		}
 
 		private void AssertCandidateFilter(FilterElement<DomInstance> expected, FilterElement<Team> filter)

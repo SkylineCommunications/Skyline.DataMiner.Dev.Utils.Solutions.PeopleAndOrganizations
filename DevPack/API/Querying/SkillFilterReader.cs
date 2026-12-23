@@ -191,6 +191,38 @@
 			return value ? new TRUEFilterElement<T>() : new FALSEFilterElement<T>();
 		}
 
+		/// <summary>
+		/// Checks whether two results of <see cref="ApplySkills"/> for the same filter are equal. Conditions without skills are reused from that filter, so these are compared by reference.
+		/// </summary>
+		private static bool IsSameRemainingFilter(FilterElement<T> first, FilterElement<T> second)
+		{
+			if (ReferenceEquals(first, second))
+			{
+				return true;
+			}
+
+			switch (first)
+			{
+				case ANDFilterElement<T> firstAnd when second is ANDFilterElement<T> secondAnd:
+					return AreSameRemainingFilters(firstAnd.subFilters, secondAnd.subFilters);
+				case ORFilterElement<T> firstOr when second is ORFilterElement<T> secondOr:
+					return AreSameRemainingFilters(firstOr.subFilters, secondOr.subFilters);
+				case NOTFilterElement<T> firstNot when second is NOTFilterElement<T> secondNot:
+					return IsSameRemainingFilter(firstNot.original, secondNot.original);
+				default:
+					return false;
+			}
+		}
+
+		private static bool AreSameRemainingFilters(IEnumerable<FilterElement<T>> first, IEnumerable<FilterElement<T>> second)
+		{
+			var firstFilters = first.ToList();
+			var secondFilters = second.ToList();
+
+			return firstFilters.Count == secondFilters.Count
+				&& firstFilters.Zip(secondFilters, IsSameRemainingFilter).All(x => x);
+		}
+
 		private bool IsSkillFilter(FilterElement<T> filter)
 		{
 			return filter is ManagedFilterIdentifier managedFilter && managedFilter.getFieldName().fieldName == skillsFieldName;
@@ -289,6 +321,7 @@
 		private IEnumerable<T> GetMatches(List<T> candidates, FilterElement<T> filter, List<string> skillNames)
 		{
 			var matchingIds = new HashSet<Guid>();
+			var idsToCheck = new List<KeyValuePair<FilterElement<T>, List<Guid>>>();
 
 			// Candidates with the same requested skills need the same remaining check.
 			foreach (var group in candidates.GroupBy(x => GetRequestedSkills(x, skillNames)))
@@ -302,7 +335,28 @@
 				}
 
 				var ids = group.Select(x => x.Id);
-				matchingIds.UnionWith(remainingFilter is TRUEFilterElement<T> ? ids : ReadMatchingIds(ids, remainingFilter));
+
+				if (remainingFilter is TRUEFilterElement<T>)
+				{
+					matchingIds.UnionWith(ids);
+					continue;
+				}
+
+				// Different skills can leave the same condition, which only needs one DOM query.
+				var existingIds = idsToCheck.FirstOrDefault(x => IsSameRemainingFilter(x.Key, remainingFilter)).Value;
+				if (existingIds != null)
+				{
+					existingIds.AddRange(ids);
+				}
+				else
+				{
+					idsToCheck.Add(new KeyValuePair<FilterElement<T>, List<Guid>>(remainingFilter, ids.ToList()));
+				}
+			}
+
+			foreach (var check in idsToCheck)
+			{
+				matchingIds.UnionWith(ReadMatchingIds(check.Value, check.Key));
 			}
 
 			return candidates.Where(x => matchingIds.Contains(x.Id));
